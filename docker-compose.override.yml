@@ -1,0 +1,9 @@
+# Mesclado automaticamente pelo "docker compose" (CI/CD).
+# Credenciais do Soul MV ficam SÓ no servidor, fora do Git:
+#   /opt/prism3/oracle.env  (MV_ORACLE_USER, MV_ORACLE_PASSWORD, MV_ORACLE_CONNECT)
+# Se o arquivo não existir, a API sobe normalmente com a integração desligada.
+services:
+  prism3-api:
+    env_file:
+      - path: /opt/prism3/oracle.env
+        required: false

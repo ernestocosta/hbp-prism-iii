@@ -1,0 +1,60 @@
+services:
+  prism3-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hbp/prism3-frontend:latest
+    container_name: prism3-frontend
+    restart: unless-stopped
+    ports:
+      - "8092:80"
+    depends_on:
+      - prism3-api
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:80/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - prism3-net
+
+  prism3-api:
+    build:
+      context: ./api
+    image: hbp/prism3-api:latest
+    container_name: prism3-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://prism3:PrismHBP2026@prism3-db:5432/prism3
+      PORT: 3000
+    depends_on:
+      prism3-db:
+        condition: service_healthy
+    networks:
+      - prism3-net
+
+  prism3-db:
+    image: postgres:15-alpine
+    container_name: prism3-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prism3
+      POSTGRES_USER: prism3
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prism3"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - prism3-net
+
+networks:
+  prism3-net:
+    driver: bridge
+
+volumes:
+  pgdata:

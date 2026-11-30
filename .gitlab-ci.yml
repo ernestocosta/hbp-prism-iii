@@ -1,0 +1,48 @@
+# CI/CD — Avaliação PRISM III
+#
+# Deploy no hbpdev (10.0.x.x) via runner "shell" (tag: hbpdev).
+# O runner faz checkout do commit, builda as imagens no próprio servidor
+# e sobe com docker compose. Volume do Postgres é preservado entre deploys
+# porque o nome do projeto compose é fixo.
+#
+# Migrado do hbplab (10.0.x.x) para o hbpdev em out/2026.
+# App: http://prism.exemplo.local (nginx do host -> porta 8092) | direto: http://10.0.x.x:8092
+
+stages:
+  - deploy
+
+variables:
+  COMPOSE_PROJECT_NAME: avaliacao-prism-iii
+  COMPOSE_BAKE: "false"
+  APP_PORT: "8092"
+
+deploy_producao:
+  stage: deploy
+  tags:
+    - hbpdev
+  resource_group: producao-hbpdev-prism3
+  environment:
+    name: producao
+    url: http://prism.exemplo.local
+  variables:
+    GIT_DEPTH: "1"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - set -e
+    - docker compose -p "$COMPOSE_PROJECT_NAME" build prism3-api prism3-frontend
+    - docker compose -p "$COMPOSE_PROJECT_NAME" up -d --no-build --remove-orphans --wait --wait-timeout 300
+    - |
+      for i in $(seq 1 20); do
+        if curl -fsS "http://127.0.0.1:$APP_PORT/health" > /dev/null; then
+          echo "Health OK na porta $APP_PORT"; break
+        fi
+        if [ "$i" = "20" ]; then
+          echo "Health check falhou"
+          docker compose -p "$COMPOSE_PROJECT_NAME" logs --tail=80
+          exit 1
+        fi
+        sleep 5
+      done
+    - docker compose -p "$COMPOSE_PROJECT_NAME" ps
+    - docker image prune -f
